@@ -98,7 +98,7 @@ function Login(){
  return <form className="space-y-3 text-left" onSubmit={async e=>{
   e.preventDefault();setBusy(true)
   const username=name.trim().toLowerCase()
-  const login={email:`${username}@users.novasocial.app`,password}
+  const login={email:`yourspare+${username}@gmail.com`,password}
   if(isNew){
    const r=await db.auth.signUp({...login,options:{data:{full_name:username}}})
    if(r.error)toast(r.error.code==='user_already_exists'?'That username is taken':r.error.message)
