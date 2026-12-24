@@ -29,6 +29,9 @@ export function Composer({me,done}:{me:Profile;done:()=>void}){
   </div></div>
 }
 
+const Mentions=({text}:{text:string})=><>{text.split(/(@[a-z0-9_.]{2,23}[a-z0-9_])/gi).map((t,i)=>
+ i%2?<Link key={i} to={`/u/${t.slice(1).toLowerCase()}`} className="text-[#b98cff] font-semibold">{t}</Link>:t)}</>
+
 function Card({p,me,reload}:{p:Post;me:Profile;reload:()=>void}){
  const [open,setOpen]=useState(false),[list,setList]=useState<any[]>([]),[body,setBody]=useState(''),[busy,setBusy]=useState(false)
  const comments=async()=>{const r=await run(db.from('comments').select('*,author:profiles!user_id(*)').eq('post_id',p.id).order('created_at'));setList(r.data??[])}
@@ -57,7 +60,7 @@ function Card({p,me,reload}:{p:Post;me:Profile;reload:()=>void}){
    <div><Link to={`/u/${p.author.username}`} className="font-semibold flex gap-1">{p.author.username}{p.author.verified&&<BadgeCheck size={18} className="text-sky-400"/>}</Link>
     <time className="text-xs opacity-60">{new Date(p.created_at).toLocaleString()}</time></div>
    {p.user_id===me.id&&<button aria-label="Delete post" className="ml-auto" onClick={remove}><Trash2 size={18}/></button>}</header>
-  <p className="whitespace-pre-wrap break-words">{p.caption}</p>
+  <p className="whitespace-pre-wrap break-words"><Mentions text={p.caption}/></p>
   {p.media_path&&(p.media_type==='video'
    ?<video controls preload="metadata" playsInline className="w-full max-h-[70vh] rounded-xl bg-black" src={mediaUrl(p.media_path)}/>
    :<img loading="lazy" alt={p.caption||'Post image'} className="w-full rounded-xl" src={mediaUrl(p.media_path)}/>)}
@@ -69,7 +72,7 @@ function Card({p,me,reload}:{p:Post;me:Profile;reload:()=>void}){
   </div>
   {open&&<div className="space-y-2 text-sm">
    {list.length===0&&<p className="opacity-60">No comments yet.</p>}
-   {list.map(c=><p key={c.id}><b>{c.author.username}</b> {c.body}</p>)}
+   {list.map(c=><p key={c.id}><b>{c.author.username}</b> <Mentions text={c.body}/></p>)}
    <form onSubmit={comment} className="flex gap-2"><input className="field" aria-label="Comment" maxLength={1000} value={body} onChange={e=>setBody(e.target.value)}/><button className="btn">Post</button></form>
   </div>}
  </article>
