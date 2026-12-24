@@ -1,10 +1,11 @@
 import {useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {HashRouter,Routes,Route,NavLink,Link,useParams} from 'react-router-dom'
-import {Home,User,LogOut,Search,Sparkle} from 'lucide-react'
+import {Home,User,LogOut,Search,Sparkle,Clapperboard} from 'lucide-react'
 import {db,run,toast,mediaUrl,Avatar,Profile} from './lib'
 import Feed,{Composer} from './Feed'
 import './index.css'
+import Reels from './Reels'
 
 function Follow({me,id,done}:{me:string;id:string;done?:()=>void}){
  const [on,setOn]=useState<boolean|null>(null)
@@ -98,7 +99,7 @@ function Login(){
  return <form className="space-y-3 text-left" onSubmit={async e=>{
   e.preventDefault();setBusy(true)
   const username=name.trim().toLowerCase()
-  const login={email:`yourspare+${username}@gmail.com`,password}
+  const login={email:`${import.meta.env.VITE_LOGIN_GMAIL}+${username}@gmail.com`,password}
   if(isNew){
    const r=await db.auth.signUp({...login,options:{data:{full_name:username}}})
    if(r.error)toast(r.error.code==='user_already_exists'?'That username is taken':r.error.message)
@@ -141,10 +142,12 @@ function App(){
   <nav className="fixed bottom-0 inset-x-0 z-10 bg-[#080711] flex justify-around p-2 md:sticky md:top-3 md:flex-col md:justify-start md:gap-2 md:h-[calc(100vh-24px)]">
    <b className="hidden md:flex gap-2 text-2xl p-3"><Sparkle className="text-[#8b35ff]"/>Nova<span className="text-[#8b35ff]">Social</span></b>
    <NavLink to="/" end className={nav}><Home/>Home</NavLink>
+   <NavLink to="/reels" className={nav}><Clapperboard/>Reels</NavLink>
    <NavLink to={`/u/${me.username}`} className={nav}><User/>Profile</NavLink>
    <button className="flex gap-3 p-3 md:mt-auto" onClick={()=>run(db.auth.signOut())}><LogOut/>Log out</button></nav>
   <main className="min-w-0 space-y-4"><Routes>
    <Route path="/" element={<><div className="xl:hidden"><People me={me.id}/></div><Composer me={me} done={()=>setV(v+1)}/><Feed me={me} version={v}/></>}/>
+   <Route path="/reels" element={<Reels me={me} Follow={Follow}/>}/>
    <Route path="/u/:name" element={<ProfilePage me={me} refresh={refresh}/>}/>
    <Route path="/post/:id" element={<PostPage me={me}/>}/>
    <Route path="*" element={<p className="card">Saved. <Link className="underline" to="/">Back to home</Link></p>}/>
