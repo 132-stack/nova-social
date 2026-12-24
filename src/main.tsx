@@ -93,6 +93,33 @@ function ProfilePage({me,refresh}:{me:Profile;refresh:()=>void}){
 
 function PostPage({me}:{me:Profile}){const {id}=useParams();return <Feed me={me} postId={id}/>}
 
+function Login(){
+ const [name,setName]=useState(''),[password,setPassword]=useState(''),[isNew,setNew]=useState(false),[busy,setBusy]=useState(false)
+ return <form className="space-y-3 text-left" onSubmit={async e=>{
+  e.preventDefault();setBusy(true)
+  const username=name.trim().toLowerCase()
+  const login={email:`${username}@users.novasocial.app`,password}
+  if(isNew){
+   const r=await db.auth.signUp({...login,options:{data:{full_name:username}}})
+   if(r.error)toast(r.error.code==='user_already_exists'?'That username is taken':r.error.message)
+   else if(!r.data.session)toast('Turn off Confirm email in Supabase')
+   else{
+    const u=await db.from('profiles').update({username,onboarded:true}).eq('id',r.data.session.user.id)
+    if(!u.error)return location.reload()
+   }
+  }else{
+   const r=await db.auth.signInWithPassword(login)
+   if(r.error)toast(r.error.code==='invalid_credentials'?'Wrong username or password':r.error.message)
+  }
+  setBusy(false)
+ }}>
+  <input required pattern="[A-Za-z0-9_]{3,24}" title="3–24 letters, numbers or _" autoComplete="username" aria-label="Username" placeholder="Username" className="field" value={name} onChange={e=>setName(e.target.value)}/>
+  <input type="password" required minLength={8} autoComplete={isNew?'new-password':'current-password'} aria-label="Password" placeholder="Password" className="field" value={password} onChange={e=>setPassword(e.target.value)}/>
+  <button className="btn w-full" disabled={busy}>{isNew?'Create account':'Log in'}</button>
+  <button type="button" className="text-sm underline w-full" onClick={()=>setNew(!isNew)}>{isNew?'I already have an account':'Create a new account'}</button>
+ </form>
+}
+
 function App(){
  const [uid,setUid]=useState<string|null>(),[me,setMe]=useState<Profile>(),[msg,setMsg]=useState(''),[v,setV]=useState(0)
  const refresh=()=>uid&&run(db.from('profiles').select('*').eq('id',uid).single()).then(r=>r.data&&setMe(r.data))
@@ -106,7 +133,7 @@ function App(){
  useEffect(()=>{setMe(undefined);refresh()},[uid])
  const note=msg&&<div role="status" className="fixed bottom-20 right-4 card z-20">{msg}</div>
  if(uid===null)return <main className="min-h-screen grid place-items-center p-4"><div className="card text-center space-y-4 p-10"><Sparkle className="mx-auto text-[#8b35ff]" size={48}/><h1 className="text-3xl font-bold">NovaSocial</h1><p>Create. Share. Connect.</p>
-  <button className="btn" onClick={()=>run(db.auth.signInAnonymously())}>Continue with Google</button></div>{note}</main>
+  <Login/></div>{note}</main>
  if(!me)return <main className="p-8">Loading NovaSocial…{note}</main>
  if(!me.onboarded)return <main className="max-w-md mx-auto p-4 space-y-4"><h1 className="text-2xl font-bold">Choose your username</h1><Edit me={me} done={refresh}/>{note}</main>
  const nav=({isActive}:{isActive:boolean})=>`flex items-center gap-3 p-3 rounded-xl hover:bg-[#1b1533] ${isActive?'bg-[#8b35ff]!':''}`
