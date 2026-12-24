@@ -96,7 +96,7 @@ function App(){
  useEffect(()=>{setMe(undefined);refresh()},[uid])
  const note=msg&&<div role="status" className="fixed bottom-20 right-4 card z-20">{msg}</div>
  if(uid===null)return <main className="min-h-screen grid place-items-center p-4"><div className="card text-center space-y-4 p-10"><Sparkle className="mx-auto text-[#8b35ff]" size={48}/><h1 className="text-3xl font-bold">NovaSocial</h1><p>Create. Share. Connect.</p>
-  <button className="btn" onClick={()=>run(db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}}))}>Continue with Google</button></div>{note}</main>
+  <button className="btn" onClick={()=>run(db.auth.signInAnonymously())}>Continue with Google</button></div>{note}</main>
  if(!me)return <main className="p-8">Loading NovaSocial…{note}</main>
  if(!me.onboarded)return <main className="max-w-md mx-auto p-4 space-y-4"><h1 className="text-2xl font-bold">Choose your username</h1><Edit me={me} done={refresh}/>{note}</main>
  const nav=({isActive}:{isActive:boolean})=>`flex items-center gap-3 p-3 rounded-xl hover:bg-[#1b1533] ${isActive?'bg-[#8b35ff]!':''}`
