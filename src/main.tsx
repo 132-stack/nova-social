@@ -45,6 +45,16 @@ function Edit({me,done}:{me:Profile;done:()=>void}){
   if(r.error)return toast(r.error.code==='23505'?'That username is taken':r.error.message)
   toast('Profile saved');done()
  }}>
+  <label className="block">Profile picture
+   <input type="file" accept="image/jpeg,image/png,image/webp" className="field" onChange={async e=>{
+    const file=e.target.files?.[0]
+    if(!file)return
+    const path=`${me.id}/avatar-${Date.now()}`
+    if((await run(db.storage.from('media').upload(path,file))).error)return
+    if((await run(db.from('profiles').update({avatar_url:mediaUrl(path)}).eq('id',me.id))).error)return
+    location.reload()
+   }}/>
+  </label>
   <label className="block">Username<input required pattern="[a-z0-9_.]{3,24}" title="3–24 characters: a–z, 0–9, _ or ." className="field" value={f.username} onChange={e=>setF({...f,username:e.target.value})}/></label>
   <label className="block">Display name<input required maxLength={50} className="field" value={f.display_name} onChange={e=>setF({...f,display_name:e.target.value})}/></label>
   <label className="block">Bio<textarea maxLength={160} className="field" value={f.bio} onChange={e=>setF({...f,bio:e.target.value})}/></label>
