@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {HashRouter,Routes,Route,NavLink,Link,useParams} from 'react-router-dom'
 import {Home,User,LogOut,Search,Sparkle} from 'lucide-react'
-import {db,run,toast,Avatar,Profile} from './lib'
+import {db,run,toast,mediaUrl,Avatar,Profile} from './lib'
 import Feed,{Composer} from './Feed'
 import './index.css'
 
