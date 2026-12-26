@@ -3,11 +3,12 @@ import {Link} from 'react-router-dom'
 import {Heart,MessageCircle,Send,Volume2,VolumeX,Plus,X} from 'lucide-react'
 import {db,run,toast,mediaUrl,Avatar,Profile} from './lib'
 import {Composer} from './Feed'
+import Comments from './Comments'
 type F=ComponentType<{me:string;id:string}>
 
 function Reel({p,me,Follow,muted,setMuted,reload}:{p:any;me:Profile;Follow:F;muted:boolean;setMuted:(m:boolean)=>void;reload:()=>Promise<void>}){
  const box=useRef<HTMLElement>(null),video=useRef<HTMLVideoElement>(null)
- const [active,setActive]=useState(false),[near,setNear]=useState(false),[list,setList]=useState<any[]|null>(null),[body,setBody]=useState('')
+ const [active,setActive]=useState(false),[near,setNear]=useState(false),[open,setOpen]=useState(false)
  useEffect(()=>{
   const a=new IntersectionObserver(([e])=>setActive(e.intersectionRatio>=.6),{threshold:.6})
   const n=new IntersectionObserver(([e])=>e.isIntersecting&&setNear(true),{rootMargin:'100%'})
@@ -20,7 +21,6 @@ function Reel({p,me,Follow,muted,setMuted,reload}:{p:any;me:Profile;Follow:F;mut
   await run(liked?db.from('likes').delete().match({post_id:p.id,user_id:me.id}):db.from('likes').insert({post_id:p.id}))
   await reload()
  }
- const load=async()=>{const r=await run(db.from('comments').select('*,author:profiles!user_id(username)').eq('post_id',p.id).order('created_at'));setList(r.data??[])}
  async function share(){
   const url=`${location.origin}/#/post/${p.id}`
   try{await navigator.clipboard.writeText(url);toast('Link copied')}catch{toast(url)}
@@ -30,21 +30,16 @@ function Reel({p,me,Follow,muted,setMuted,reload}:{p:any;me:Profile;Follow:F;mut
    onClick={e=>{const v=e.currentTarget;if(v.paused)v.play();else v.pause()}}/>
   <div className="absolute right-3 bottom-24 flex flex-col items-center gap-5 text-sm">
    <button aria-label="Like" onClick={like}><Heart size={30} className={liked?'fill-pink-500 text-pink-500':''}/>{p.likes[0].count}</button>
-   <button aria-label="Comments" onClick={load}><MessageCircle size={30}/>{p.comments[0].count}</button>
+   <button aria-label="Comments" onClick={()=>setOpen(true)}><MessageCircle size={30}/>{p.comments[0].count}</button>
    <button aria-label="Share" onClick={share}><Send size={28}/></button>
    <button aria-label={muted?'Unmute':'Mute'} onClick={()=>setMuted(!muted)}>{muted?<VolumeX size={28}/>:<Volume2 size={28}/>}</button>
   </div>
   <div className="absolute left-3 right-16 bottom-4 space-y-2 [text-shadow:0_1px_4px_#000]">
    <div className="flex items-center gap-2"><Link to={`/u/${p.author.username}`} className="flex items-center gap-2 font-semibold"><Avatar p={p.author} size={36}/>{p.author.username}</Link><Follow me={me.id} id={p.user_id}/></div>
    <p className="text-sm line-clamp-3">{p.caption}</p></div>
-  {list&&<div className="absolute inset-x-0 bottom-0 h-3/5 card flex flex-col gap-2 text-sm">
-   <button aria-label="Close comments" className="self-end" onClick={()=>setList(null)}><X/></button>
-   <div className="flex-1 overflow-y-auto space-y-2">{list.length===0&&<p>No comments yet.</p>}{list.map(c=><p key={c.id}><b>{c.author.username}</b> {c.body}</p>)}</div>
-   <form className="flex gap-2" onSubmit={async e=>{
-    e.preventDefault();if(!body.trim())return
-    if(!(await run(db.from('comments').insert({post_id:p.id,body:body.trim()}))).error){setBody('');load();reload()}
-   }}><input aria-label="Comment" maxLength={1000} className="field" value={body} onChange={e=>setBody(e.target.value)}/><button className="btn">Post</button></form>
-  </div>}
+  {open&&<div className="absolute inset-x-0 bottom-0 h-3/5 card overflow-y-auto">
+   <button aria-label="Close comments" className="ml-auto block" onClick={()=>setOpen(false)}><X/></button>
+   <Comments postId={p.id} me={me} changed={reload}/></div>}
  </section>
 }
 
