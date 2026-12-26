@@ -3,6 +3,7 @@ import {Link} from 'react-router-dom'
 import {Heart,MessageCircle,Send,Bookmark,Trash2,BadgeCheck,ImagePlus} from 'lucide-react'
 import {db,run,toast,mediaUrl,upload,Avatar,Profile} from './lib'
 import Comments from './Comments'
+import {report,block} from './Social'
 type Post={id:string;user_id:string;caption:string;media_path:string|null;media_type:string|null;created_at:string;
  author:Profile;likes:{count:number}[];comments:{count:number}[];mine:unknown[];saved:unknown[]}
 
@@ -55,7 +56,8 @@ function Card({p,me,reload}:{p:Post;me:Profile;reload:()=>void}){
   <header className="flex items-center gap-3"><Link to={`/u/${p.author.username}`}><Avatar p={p.author}/></Link>
    <div><Link to={`/u/${p.author.username}`} className="font-semibold flex gap-1">{p.author.username}{p.author.verified&&<BadgeCheck size={18} className="text-sky-400"/>}</Link>
     <time className="text-xs opacity-60">{new Date(p.created_at).toLocaleString()}</time></div>
-   {p.user_id===me.id&&<button aria-label="Delete post" className="ml-auto" onClick={remove}><Trash2 size={18}/></button>}</header>
+   {p.user_id===me.id&&<button aria-label="Delete post" className="ml-auto" onClick={remove}><Trash2 size={18}/></button>}
+   {p.user_id!==me.id&&<div className="ml-auto flex gap-3 text-xs opacity-60"><button onClick={()=>report(p.user_id,p.id)}>Report</button><button onClick={()=>block(p.user_id)}>Block</button></div>}</header>
   <p className="whitespace-pre-wrap break-words"><Mentions text={p.caption}/></p>
   {p.media_path&&(p.media_type==='video'
    ?<video controls preload="metadata" playsInline className="w-full max-h-[70vh] rounded-xl bg-black" src={mediaUrl(p.media_path)}/>
