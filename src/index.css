@@ -7,3 +7,12 @@ body{background:#080711;color:#f3f0ff;font-family:Inter,system-ui,sans-serif}
 .field{background:#171229;border:1px solid #2f2550;border-radius:10px;padding:10px 12px;width:100%}
 .field:focus{outline:2px solid #8b35ff}
 button{cursor:pointer}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+@keyframes pop{50%{transform:scale(1.35)}}
+.card{animation:rise .35s ease both;background:linear-gradient(160deg,#15102b,#0e0b1b);transition:border-color .25s,box-shadow .25s}
+article.card:hover{border-color:#8b35ff88;box-shadow:0 8px 32px #8b35ff22}
+button,a{transition:transform .15s,background .2s,color .2s}
+button:active{transform:scale(.93)}
+[aria-pressed=true] svg{animation:pop .35s ease}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
