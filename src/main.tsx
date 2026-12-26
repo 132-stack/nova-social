@@ -1,22 +1,23 @@
 import {useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {HashRouter,Routes,Route,NavLink,Link,useParams} from 'react-router-dom'
-import {Home,User,LogOut,Search,Sparkle,Clapperboard,Send,Bookmark} from 'lucide-react'
+import {Home,User,LogOut,Search,Sparkle,Clapperboard,Send,Bookmark,Compass,Bell,Cog} from 'lucide-react'
 import {db,run,toast,mediaUrl,Avatar,Profile} from './lib'
 import Feed,{Composer} from './Feed'
 import './index.css'
 import Reels from './Reels'
 import Chat from './Chat'
+import {Explore,Notifications,Settings,report,block} from './Social'
 
 function Follow({me,id,done}:{me:string;id:string;done?:()=>void}){
- const [on,setOn]=useState<boolean|null>(null)
+ const [on,setOn]=useState<string|null>(null)
  const match={follower_id:me,following_id:id}
- useEffect(()=>{run(db.from('follows').select('*').match(match)).then(r=>setOn(!!r.data?.length))},[id])
+ useEffect(()=>{run(db.from('follows').select('*').match(match)).then(r=>setOn(!r.data?.length?'':r.data[0].accepted?'Unfollow':'Requested'))},[id])
  if(id===me)return null
  return <button className={`btn ml-auto ${on?'ghost':''}`} disabled={on===null} onClick={async()=>{
-  const r=await run(on?db.from('follows').delete().match(match):db.from('follows').insert(match))
-  if(!r.error){setOn(!on);done?.()}
- }}>{on?'Unfollow':'Follow'}</button>
+  const r=on?await run(db.from('follows').delete().match(match)):await run(db.from('follows').insert(match).select().single())
+  if(!r.error){setOn(on?'':(r.data as any).accepted?'Unfollow':'Requested');done?.()}
+ }}>{on||'Follow'}</button>
 }
 const Row=({p,me}:{p:Profile;me:string})=><div className="flex items-center gap-3 py-2">
  <Link to={`/u/${p.username}`} className="flex items-center gap-3 min-w-0"><Avatar p={p}/><span className="truncate text-sm">{p.username}</span></Link><Follow me={me} id={p.id}/></div>
@@ -70,12 +71,12 @@ function ProfilePage({me,refresh}:{me:Profile;refresh:()=>void}){
   const {data}=await run(db.from('profiles').select('*').eq('username',name!).maybeSingle())
   setP(data)
   if(!data)return
-  const count=(t:string,c:string)=>run(db.from(t).select('*',{count:'exact',head:true}).eq(c,data.id)).then(r=>r.count??0)
+  const count=(t:string,c:string)=>run(db.from(t).select('*',{count:'exact',head:true}).eq(c,data.id).match(t==='follows'?{accepted:true}:{})).then(r=>r.count??0)
   setN(await Promise.all([count('posts','user_id'),count('follows','following_id'),count('follows','follower_id')]))
  }
  async function show(title:'Followers'|'Following'){
   const [want,by]=title==='Followers'?['follower_id','following_id']:['following_id','follower_id']
-  const r=await run(db.from('follows').select(`u:profiles!${want}(*)`).eq(by,p!.id))
+  const r=await run(db.from('follows').select(`u:profiles!${want}(*)`).eq(by,p!.id).eq('accepted',true))
   setList({title,users:(r.data??[]).map((x:any)=>x.u)})
  }
  useEffect(()=>{setList(undefined);setEdit(false);load()},[name])
@@ -85,6 +86,7 @@ function ProfilePage({me,refresh}:{me:Profile;refresh:()=>void}){
    <div className="flex items-center gap-4"><Avatar p={p} size={80}/><div><h1 className="text-xl font-bold">{p.display_name}</h1><p className="opacity-60">@{p.username}</p></div>
     {p.id===me.id?<button className="btn ml-auto" onClick={()=>setEdit(!edit)}>{edit?'Cancel':'Edit profile'}</button>:<div className="ml-auto flex gap-2"><Link className="btn ghost" to={`/chat/${p.username}`}>Message</Link><Follow key={p.id} me={me.id} id={p.id} done={load}/></div>}</div>
    <p>{p.bio}</p>
+   {p.id!==me.id&&<div className="flex gap-4 text-xs opacity-60"><button onClick={()=>report(p.id,null)}>Report</button><button onClick={()=>block(p.id)}>Block</button></div>}
    <div className="flex gap-6"><span><b>{n[0]}</b> posts</span><button onClick={()=>show('Followers')}><b>{n[1]}</b> followers</button><button onClick={()=>show('Following')}><b>{n[2]}</b> following</button></div>
   </section>
   {edit&&<Edit me={me} done={()=>{setEdit(false);refresh();location.hash=`#/profile-saved`}}/>}
@@ -123,7 +125,7 @@ function Login(){
 }
 
 function App(){
- const [uid,setUid]=useState<string|null>(),[me,setMe]=useState<Profile>(),[msg,setMsg]=useState(''),[v,setV]=useState(0)
+ const [uid,setUid]=useState<string|null>(),[me,setMe]=useState<Profile>(),[msg,setMsg]=useState(''),[v,setV]=useState(0),[unread,setUnread]=useState(0)
  const refresh=()=>uid&&run(db.from('profiles').select('*').eq('id',uid).single()).then(r=>r.data&&setMe(r.data))
  useEffect(()=>{
   const {data}=db.auth.onAuthStateChange((_,s)=>setUid(s?.user.id??null))
@@ -133,6 +135,13 @@ function App(){
   return ()=>{data.subscription.unsubscribe();removeEventListener('toast',t)}
  },[])
  useEffect(()=>{setMe(undefined);refresh()},[uid])
+ useEffect(()=>{
+  if(!uid)return
+  const count=()=>db.from('notifications').select('*',{count:'exact',head:true}).eq('read',false).then(r=>setUnread(r.count??0))
+  count()
+  const ch=db.channel('notes').on('postgres_changes',{event:'*',schema:'public',table:'notifications'},count).subscribe()
+  return ()=>{db.removeChannel(ch)}
+ },[uid])
  const note=msg&&<div role="status" className="fixed bottom-20 right-4 card z-20">{msg}</div>
  if(uid===null)return <main className="min-h-screen grid place-items-center p-4"><div className="card text-center space-y-4 p-10"><Sparkle className="mx-auto text-[#8b35ff]" size={48}/><h1 className="text-3xl font-bold">NovaSocial</h1><p>Create. Share. Connect.</p>
   <Login/></div>{note}</main>
@@ -140,11 +149,14 @@ function App(){
  if(!me.onboarded)return <main className="max-w-md mx-auto p-4 space-y-4"><h1 className="text-2xl font-bold">Choose your username</h1><Edit me={me} done={refresh}/>{note}</main>
  const nav=({isActive}:{isActive:boolean})=>`flex items-center gap-3 p-3 max-md:text-[0px] rounded-xl hover:bg-[#1b1533] ${isActive?'bg-[#8b35ff]!':''}`
  return <HashRouter><div className="max-w-7xl mx-auto grid gap-5 p-3 pb-20 md:grid-cols-[210px_1fr] xl:grid-cols-[230px_1fr_310px]">
-  <nav className="fixed bottom-0 inset-x-0 z-10 bg-[#080711] flex justify-around p-2 md:sticky md:top-3 md:flex-col md:justify-start md:gap-2 md:h-[calc(100vh-24px)]">
+  <nav className="fixed bottom-0 inset-x-0 z-10 bg-[#080711] flex justify-around overflow-x-auto p-2 md:sticky md:top-3 md:flex-col md:justify-start md:gap-2 md:h-[calc(100vh-24px)]">
    <b className="hidden md:flex gap-2 text-2xl p-3"><Sparkle className="text-[#8b35ff]"/>Nova<span className="text-[#8b35ff]">Social</span></b>
    <NavLink to="/" end className={nav}><Home/>Home</NavLink>
    <NavLink to="/reels" className={nav}><Clapperboard/>Reels</NavLink>
    <NavLink to="/chat" className={nav}><Send/>Chat</NavLink>
+   <NavLink to="/explore" className={nav}><Compass/>Explore</NavLink>
+   <NavLink to="/alerts" className={nav}><Bell/>Alerts{unread>0&&<span className="rounded-full bg-red-500 text-xs px-1.5">{unread}</span>}</NavLink>
+   <NavLink to="/settings" className={nav}><Cog/>Settings</NavLink>
    <NavLink to="/saved" className={nav}><Bookmark/>Saved</NavLink>
    <NavLink to={`/u/${me.username}`} className={nav}><User/>Profile</NavLink>
    <button className="flex gap-3 p-3 md:mt-auto" onClick={()=>run(db.auth.signOut())}><LogOut/>Log out</button></nav>
@@ -153,6 +165,9 @@ function App(){
    <Route path="/reels" element={<Reels me={me} Follow={Follow}/>}/>
    <Route path="/chat/:name?" element={<Chat me={me}/>}/>
    <Route path="/saved" element={<Feed key="saved" me={me} saved/>}/>
+   <Route path="/explore" element={<Explore people={<People me={me.id}/>}/>}/>
+   <Route path="/alerts" element={<Notifications me={me}/>}/>
+   <Route path="/settings" element={<Settings me={me} refresh={refresh}/>}/>
    <Route path="/u/:name" element={<ProfilePage me={me} refresh={refresh}/>}/>
    <Route path="/post/:id" element={<PostPage me={me}/>}/>
    <Route path="*" element={<p className="card">Saved. <Link className="underline" to="/">Back to home</Link></p>}/>
