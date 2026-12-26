@@ -7,3 +7,8 @@ export const mediaUrl=(p:string)=>db.storage.from('media').getPublicUrl(p).data.
 export const Avatar=({p,size=40}:{p:Profile;size?:number})=>p.avatar_url
  ?<img src={p.avatar_url} referrerPolicy="no-referrer" alt="" style={{width:size,height:size}} className="rounded-full ring-2 ring-[#8b35ff] object-cover"/>
  :<span style={{width:size,height:size}} className="rounded-full bg-[#8b35ff] grid place-items-center font-bold shrink-0">{p.username[0].toUpperCase()}</span>
+export async function upload(uid:string,file:File){
+ const path=`${uid}/${crypto.randomUUID()}.${file.name.split('.').pop()}`
+ const contentType=file.type==='video/quicktime'||!file.type?'video/mp4':file.type
+ return (await run(db.storage.from('media').upload(path,file,{contentType}))).error?null:path
+}
