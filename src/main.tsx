@@ -1,11 +1,12 @@
 import {useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {HashRouter,Routes,Route,NavLink,Link,useParams} from 'react-router-dom'
-import {Home,User,LogOut,Search,Sparkle,Clapperboard} from 'lucide-react'
+import {Home,User,LogOut,Search,Sparkle,Clapperboard,Send,Bookmark} from 'lucide-react'
 import {db,run,toast,mediaUrl,Avatar,Profile} from './lib'
 import Feed,{Composer} from './Feed'
 import './index.css'
 import Reels from './Reels'
+import Chat from './Chat'
 
 function Follow({me,id,done}:{me:string;id:string;done?:()=>void}){
  const [on,setOn]=useState<boolean|null>(null)
@@ -82,7 +83,7 @@ function ProfilePage({me,refresh}:{me:Profile;refresh:()=>void}){
  if(!p)return <p className="card">That user doesn’t exist.</p>
  return <div className="space-y-4"><section className="card space-y-3">
    <div className="flex items-center gap-4"><Avatar p={p} size={80}/><div><h1 className="text-xl font-bold">{p.display_name}</h1><p className="opacity-60">@{p.username}</p></div>
-    {p.id===me.id?<button className="btn ml-auto" onClick={()=>setEdit(!edit)}>{edit?'Cancel':'Edit profile'}</button>:<Follow key={p.id} me={me.id} id={p.id} done={load}/>}</div>
+    {p.id===me.id?<button className="btn ml-auto" onClick={()=>setEdit(!edit)}>{edit?'Cancel':'Edit profile'}</button>:<div className="ml-auto flex gap-2"><Link className="btn ghost" to={`/chat/${p.username}`}>Message</Link><Follow key={p.id} me={me.id} id={p.id} done={load}/></div>}</div>
    <p>{p.bio}</p>
    <div className="flex gap-6"><span><b>{n[0]}</b> posts</span><button onClick={()=>show('Followers')}><b>{n[1]}</b> followers</button><button onClick={()=>show('Following')}><b>{n[2]}</b> following</button></div>
   </section>
@@ -137,17 +138,21 @@ function App(){
   <Login/></div>{note}</main>
  if(!me)return <main className="p-8">Loading NovaSocial…{note}</main>
  if(!me.onboarded)return <main className="max-w-md mx-auto p-4 space-y-4"><h1 className="text-2xl font-bold">Choose your username</h1><Edit me={me} done={refresh}/>{note}</main>
- const nav=({isActive}:{isActive:boolean})=>`flex items-center gap-3 p-3 rounded-xl hover:bg-[#1b1533] ${isActive?'bg-[#8b35ff]!':''}`
+ const nav=({isActive}:{isActive:boolean})=>`flex items-center gap-3 p-3 max-md:text-[0px] rounded-xl hover:bg-[#1b1533] ${isActive?'bg-[#8b35ff]!':''}`
  return <HashRouter><div className="max-w-7xl mx-auto grid gap-5 p-3 pb-20 md:grid-cols-[210px_1fr] xl:grid-cols-[230px_1fr_310px]">
   <nav className="fixed bottom-0 inset-x-0 z-10 bg-[#080711] flex justify-around p-2 md:sticky md:top-3 md:flex-col md:justify-start md:gap-2 md:h-[calc(100vh-24px)]">
    <b className="hidden md:flex gap-2 text-2xl p-3"><Sparkle className="text-[#8b35ff]"/>Nova<span className="text-[#8b35ff]">Social</span></b>
    <NavLink to="/" end className={nav}><Home/>Home</NavLink>
    <NavLink to="/reels" className={nav}><Clapperboard/>Reels</NavLink>
+   <NavLink to="/chat" className={nav}><Send/>Chat</NavLink>
+   <NavLink to="/saved" className={nav}><Bookmark/>Saved</NavLink>
    <NavLink to={`/u/${me.username}`} className={nav}><User/>Profile</NavLink>
    <button className="flex gap-3 p-3 md:mt-auto" onClick={()=>run(db.auth.signOut())}><LogOut/>Log out</button></nav>
   <main className="min-w-0 space-y-4"><Routes>
    <Route path="/" element={<><div className="xl:hidden"><People me={me.id}/></div><Composer me={me} done={()=>setV(v+1)}/><Feed me={me} version={v}/></>}/>
    <Route path="/reels" element={<Reels me={me} Follow={Follow}/>}/>
+   <Route path="/chat/:name?" element={<Chat me={me}/>}/>
+   <Route path="/saved" element={<Feed key="saved" me={me} saved/>}/>
    <Route path="/u/:name" element={<ProfilePage me={me} refresh={refresh}/>}/>
    <Route path="/post/:id" element={<PostPage me={me}/>}/>
    <Route path="*" element={<p className="card">Saved. <Link className="underline" to="/">Back to home</Link></p>}/>
